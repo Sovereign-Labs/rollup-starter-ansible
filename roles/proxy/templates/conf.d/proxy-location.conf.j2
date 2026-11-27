@@ -9,6 +9,8 @@ location / {
     # limit_req only meters the upgrade request, so also cap concurrent
     # WebSockets per IP (non-WebSocket requests have an empty key).
     limit_conn websocket_conn_limit {{ proxy_websocket_conn_limit }};
+    # Cap concurrent non-WebSocket requests per IP too.
+    limit_conn http_conn_limit {{ proxy_http_conn_limit }};
     limit_conn_status 429;
 {% endif %}
 
