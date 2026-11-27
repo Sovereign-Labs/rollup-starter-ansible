@@ -141,4 +141,15 @@ map $http_upgrade $websocket_conn_key {
 }
 
 limit_conn_zone $websocket_conn_key zone=websocket_conn_limit:10m;
+
+# Per-IP cap on concurrent requests that are not WebSockets. limit_req bounds how
+# fast a client starts requests, not how many it has in flight: slow requests pile
+# up. Requests with an Upgrade header count toward the WebSocket cap above instead,
+# and exempt clients have an empty key and are not counted.
+map $http_upgrade $http_conn_key {
+    ""      $rate_limit_key;
+    default "";
+}
+
+limit_conn_zone $http_conn_key zone=http_conn_limit:10m;
 {% endif %}
