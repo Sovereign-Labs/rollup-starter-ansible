@@ -87,8 +87,16 @@ See `defaults/main.yaml` and `vars/runtime_vars.yaml.template` for the full list
 - `proxy_rollup_follower_ip` — optional; defaults to leader.
 - `proxy_cloudflare_real_ip` — trust `CF-Connecting-IP` from CF edge CIDRs.
 - `proxy_rate_limit_*` — global rate limit knobs.
+- `proxy_rate_limit_exempt_ips` — client IPs / CIDRs exempt from the proxy rate
+  and connection limits. Requests from them, and requests on
+  `proxy_unlimited_domains`, also carry `X-Sov-Rate-Limit-Exempt: true` to the
+  rollup node, which gives them its exempt API limits (SDK versions with
+  `runner.http_config.api_limits`). The proxy strips the header from all other
+  requests.
 - `proxy_websocket_conn_limit` — max concurrent public WebSockets per client IP
   (default 10; applied only when `proxy_rate_limit_enabled`).
+- `proxy_http_conn_limit` — max concurrent public non-WebSocket requests per
+  client IP (default 100; applied only when `proxy_rate_limit_enabled`).
 - `proxy_cert_s3_bucket` + `proxy_cert_s3_region` — optional S3 cert backup
   (tarball at the bucket root, key `proxy_cert_s3_key`).
 - `proxy_require_https_ready` — when SSL is on, fail the play if no valid cert
