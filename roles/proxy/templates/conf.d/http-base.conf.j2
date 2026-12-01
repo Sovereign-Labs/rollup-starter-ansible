@@ -39,7 +39,7 @@ default_type application/json;
 
 # Redact API keys in /rpc/<key> from access logs.
 map $request_uri $logged_request_uri {
-    ~^/rpc/[A-Za-z0-9_-]+(?:(/)?(\?.*)?)$ /rpc/[redacted]$1$2;
+    ~^/rpc/[A-Za-z0-9_-]+([/?].*)?$ /rpc/[redacted]$1;
     default $request_uri;
 }
 

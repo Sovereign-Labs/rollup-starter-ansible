@@ -8,7 +8,9 @@
 #
 #   proxy_public_domains    — public, global rate-limited (CDK: DomainName)
 #   proxy_unlimited_domains — rate-exempt by Host AND API-key required;
-#                             clients must use /rpc/<api_key>; other paths 401
+#                             clients must use /rpc/<api_key> or
+#                             /rpc/<api_key>/{rpc,ledger,rollup,sequencer,modules}/...;
+#                             other paths 401
 proxy_ssl_enabled: false
 # Fail the play if SSL was requested but HTTPS never came up (no valid cert),
 # instead of silently leaving the proxy on HTTP. Defaults to proxy_ssl_enabled.
@@ -41,7 +43,7 @@ proxy_dns_resolver: ""
 # (vars/main.yaml) so $remote_addr reflects the real client IP.
 proxy_cloudflare_real_ip: false
 
-# API keys for proxy_unlimited_domains. Each authorizes /rpc/<key> on every
+# API keys for proxy_unlimited_domains. Each authorizes /rpc/<key>[/<path>] on every
 # unlimited-list hostname; other paths return 401. Bi-implication with
 # proxy_unlimited_domains is asserted at play start.
 proxy_api_keys: []

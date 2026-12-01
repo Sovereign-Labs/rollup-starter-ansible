@@ -113,7 +113,7 @@ rollup_http_port: 12346
 # and are rejected at play start.
 #   proxy_public_domains    — public, rate-limited (CDK: DomainName)
 #   proxy_unlimited_domains — rate-exempt by Host AND API-key required;
-#                             clients must use /rpc/<api_key>
+#                             clients must use /rpc/<api_key>[/<path>]
 #                             (CDK: UnlimitedDomainNames)
 # proxy_ssl_enabled: true
 # proxy_require_https_ready defaults to proxy_ssl_enabled; set false ONLY for the
@@ -149,7 +149,9 @@ rollup_http_port: 12346
 # proxy_cloudflare_real_ip: true
 
 # Unlimited (API-key-protected, rate-exempt) RPC endpoint.
-# Clients must use https://<unlimited-domain>/rpc/<api_key>; any other path
+# Clients must use https://<unlimited-domain>/rpc/<api_key> (EVM JSON-RPC) or
+# https://<unlimited-domain>/rpc/<api_key>/{rpc,ledger,rollup,sequencer,modules}/...
+# (the rollup REST API under that base URL); any other path
 # on those domains returns 401. The cert (when SSL is on) covers every
 # listed domain across both lists as SANs. proxy_api_keys is required iff
 # proxy_unlimited_domains is non-empty (the role asserts both directions).

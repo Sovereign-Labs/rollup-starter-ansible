@@ -8,7 +8,9 @@ if ($geoip_blocked) { return 403; }
 
 # Unlimited-domain hosts are rate-exempt by Host (http-base.conf); failed
 # API-key attempts are still rate-limited per source IP via failed_auth_limit.
-location ~ ^/rpc/([a-zA-Z0-9_-]+)/?$ {
+# /rpc/<api_key>[/]            -> /rpc (EVM JSON-RPC)
+# /rpc/<api_key>/<family>/...  -> /<family>/... for rpc|ledger|rollup|sequencer|modules
+location ~ ^/rpc/[a-zA-Z0-9_-]+(?<api_path>/(?:rpc|ledger|rollup|sequencer|modules)(?:/.*)?)?/?$ {
     set $backend '';
 
     access_by_lua_block {
@@ -32,13 +34,14 @@ location ~ ^/rpc/([a-zA-Z0-9_-]+)/?$ {
             return ngx.exit(401)
         end
 
-        -- Valid key — pick a backend. Pass "/rpc" explicitly since the
-        -- rewrite below hasn't run yet in the access phase ordering.
+        -- Strip /rpc/<key> here rather than with `rewrite`, which would
+        -- clobber $api_path. Query args are preserved.
+        local path = ngx.var.api_path
+        if path == nil or path == "" then path = "/rpc" end
+        ngx.req.set_uri(path)
         -- API-key clients are trusted, so their WebSockets go to the leader.
-        require("backend-select").select("/rpc", true)
+        require("backend-select").select(path, true)
     }
-
-    rewrite ^ /rpc break;
 
     proxy_pass http://$backend;
     include conf.d/proxy-headers.conf;
@@ -65,7 +68,7 @@ location / {
 
         ngx.status = 401
         ngx.header["Content-Type"] = "application/json"
-        ngx.say('{"error": "API key required. Use /rpc/<api_key>"}')
+        ngx.say('{"error": "API key required. Use /rpc/<api_key>[/<path>]"}')
         return ngx.exit(401)
     }
 }
