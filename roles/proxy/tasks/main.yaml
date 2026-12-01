@@ -14,7 +14,7 @@
       proxy_rollup_leader_ip set;
       rollup_http_port set (defined by rollup role; set in runtime_vars when running `switches=p` alone);
       proxy_unlimited_domains and proxy_api_keys must be both empty or both non-empty
-      (unlimited-domain hosts only serve /rpc/<api_key>, so one without the other is a misconfig);
+      (unlimited-domain hosts only serve /rpc/<api_key>[/<path>], so one without the other is a misconfig);
       proxy_public_domains and proxy_unlimited_domains must not overlap
       (nginx silently drops duplicate server_name blocks, bypassing API-key auth);
       every proxy_sealed_blocks_only_api_keys entry must also be in proxy_api_keys.

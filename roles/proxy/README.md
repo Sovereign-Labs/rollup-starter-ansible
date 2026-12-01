@@ -36,13 +36,17 @@ may also lag slightly behind the leader's transaction responses. API-key
 WebSockets stay on the leader, so trusted clients can submit over the socket and
 get consistent subscriptions.
 
-On `proxy_unlimited_domains`, `/rpc/<api_key>` is routed as `/rpc`, and
-`/rpc/<api_key>/<family>/…` (family: `rpc`, `ledger`, `rollup`, `sequencer`,
-`modules`) as `/<family>/…`, before the table above is applied.
+Trailing slashes are ignored when matching the table (`POST /sequencer/txs/`
+goes to the leader too).
+
+On `proxy_unlimited_domains`, `/rpc/<api_key>/<path>` is served exactly like
+`/<path>` on a public domain, minus the rate limits: the prefix is stripped,
+the table above is applied, and the rest of the URL is forwarded as the client
+sent it. A bare `/rpc/<api_key>` is `/rpc`, like `/` on a public domain.
 `roles/proxy/tests/smoke-unlimited-domain.sh` checks this against a live host.
-Keys are redacted in the access log and in logs shipped by Alloy, but nginx
-writes the raw request line into the on-disk `error.log` (upstream errors,
-buffered bodies), so that file can contain keys.
+The path segment after `/rpc/` is redacted in the access log and in logs
+shipped by Alloy, but nginx writes the raw request line into the on-disk
+`error.log` (upstream errors, buffered bodies), so that file can contain keys.
 
 ## Domains
 
@@ -52,7 +56,7 @@ at least one must be non-empty when `proxy_ssl_enabled` is true.
 | Variable | Rate-limited? | API key required? |
 |---|---|---|
 | `proxy_public_domains` | yes | no |
-| `proxy_unlimited_domains` | no (host-exempt) | yes — `/rpc/<api_key>` and `/rpc/<api_key>/{rpc,ledger,rollup,sequencer,modules}/…`; other paths 401 |
+| `proxy_unlimited_domains` | no (host-exempt) | yes — `/rpc/<api_key>[/<path>]`; other paths 401 |
 
 A **single** multi-SAN Let's Encrypt cert covers
 `proxy_public_domains + proxy_unlimited_domains`, stored under

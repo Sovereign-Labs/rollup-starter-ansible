@@ -8,8 +8,7 @@
 #
 #   proxy_public_domains    — public, global rate-limited (CDK: DomainName)
 #   proxy_unlimited_domains — rate-exempt by Host AND API-key required;
-#                             clients must use /rpc/<api_key> or
-#                             /rpc/<api_key>/{rpc,ledger,rollup,sequencer,modules}/...;
+#                             clients must use /rpc/<api_key>[/<path>];
 #                             other paths 401
 proxy_ssl_enabled: false
 # Fail the play if SSL was requested but HTTPS never came up (no valid cert),

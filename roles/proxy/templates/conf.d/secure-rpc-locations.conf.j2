@@ -8,10 +8,11 @@ if ($geoip_blocked) { return 403; }
 
 # Unlimited-domain hosts are rate-exempt by Host (http-base.conf); failed
 # API-key attempts are still rate-limited per source IP via failed_auth_limit.
-# /rpc/<api_key>[/]            -> /rpc (EVM JSON-RPC)
-# /rpc/<api_key>/<family>/...  -> /<family>/... for rpc|ledger|rollup|sequencer|modules
-location ~ ^/rpc/[a-zA-Z0-9_-]+(?<api_path>/(?:rpc|ledger|rollup|sequencer|modules)(?:/.*)?)?/?$ {
+# /rpc/<api_key>/<path> is served like /<path> on a public domain, minus the
+# rate limits; a bare /rpc/<api_key>[/] is /rpc (EVM JSON-RPC), like public `/`.
+location ~ ^/rpc/[a-zA-Z0-9_-]+(?:/|$) {
     set $backend '';
+    set $upstream_uri '';
 
     access_by_lua_block {
         -- Rate limit failed API-key attempts per source IP.
@@ -34,16 +35,22 @@ location ~ ^/rpc/[a-zA-Z0-9_-]+(?<api_path>/(?:rpc|ledger|rollup|sequencer|modul
             return ngx.exit(401)
         end
 
-        -- Strip /rpc/<key> here rather than with `rewrite`, which would
-        -- clobber $api_path. Query args are preserved.
-        local path = ngx.var.api_path
-        if path == nil or path == "" then path = "/rpc" end
-        ngx.req.set_uri(path)
+        -- Forward everything after /rpc/<key> exactly as the client sent it,
+        -- as the public location does. `rewrite` / ngx.req.set_uri would
+        -- send the decoded path re-encoded (%2F becomes a literal /).
+        -- $valid_api_key matched the raw URI, so the prefix is always there.
+        local raw_path, args = ngx.var.request_uri:match("^/rpc/[^/?]+([^?]*)(.*)$")
+        if raw_path == "" or raw_path == "/" then raw_path = "/rpc" end
+        ngx.var.upstream_uri = raw_path .. args
+
+        -- Pick the backend from the normalised path, like the public location.
+        local path = ngx.var.uri:gsub("^/rpc/[^/]+/*", "/", 1)
+        if path == "/" then path = "/rpc" end
         -- API-key clients are trusted, so their WebSockets go to the leader.
         require("backend-select").select(path, true)
     }
 
-    proxy_pass http://$backend;
+    proxy_pass http://$backend$upstream_uri;
     include conf.d/proxy-headers.conf;
     # Hide synthetic blocks from proxy_sealed_blocks_only_api_keys clients (e.g.
     # Blockscout). Other clients' own header, if any, is passed through unchanged.
