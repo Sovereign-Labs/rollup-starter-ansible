@@ -103,6 +103,12 @@ function _M.select(path, websocket_to_leader)
     ngx.var.rpc_body_bytes = "-"
     ngx.var.rpc_raw_tx_bytes = "-"
 
+    -- The rollup trims trailing slashes, so /sequencer/txs/ and /rpc/ are the
+    -- same endpoints as /sequencer/txs and /rpc.
+    if #path > 1 then
+        path = path:gsub("/+$", "")
+    end
+
     local is_websocket = ngx.var.http_upgrade
         and ngx.var.http_upgrade:lower() == "websocket"
 

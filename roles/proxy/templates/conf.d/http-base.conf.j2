@@ -37,9 +37,10 @@ set_real_ip_from {{ cidr }};
 include /usr/local/openresty/nginx/conf/mime.types;
 default_type application/json;
 
-# Redact API keys in /rpc/<key> from access logs.
+# Redact API keys in /rpc/<key> from access logs. Deliberately looser than the
+# key check: a mistyped or percent-encoded URL can still carry a real key.
 map $request_uri $logged_request_uri {
-    ~^/rpc/[A-Za-z0-9_-]+(?:(/)?(\?.*)?)$ /rpc/[redacted]$1$2;
+    ~^/+rpc/+[^/?]+(.*)$ /rpc/[redacted]$1;
     default $request_uri;
 }
 
