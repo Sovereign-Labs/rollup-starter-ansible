@@ -1,3 +1,28 @@
+# Unattended upgrades run needrestart, which restarts every service still mapping a
+# replaced shared library (e.g. after a glibc update). For the rollup that is an
+# unscheduled restart, and a leader failover when it hits the sequencer. Marking it
+# as deferred makes needrestart report it instead; the new library is picked up on
+# the next deliberate restart.
+- name: create needrestart config directory
+  ansible.builtin.file:
+    path: /etc/needrestart/conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  become: true
+
+- name: exclude rollup service from needrestart automatic restarts
+  ansible.builtin.copy:
+    dest: /etc/needrestart/conf.d/rollup.conf
+    content: |
+      # Managed by ansible (rollup role).
+      $nrconf{override_rc}{qr(^rollup\.service$)} = 0;
+    owner: root
+    group: root
+    mode: '0644'
+  become: true
+
 - name: copy service file to remote server
   ansible.builtin.template:
     src: rollup.service.j2
