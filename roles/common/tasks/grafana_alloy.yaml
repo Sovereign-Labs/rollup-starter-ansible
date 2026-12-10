@@ -35,8 +35,9 @@
     dest: /etc/alloy/config.alloy
     owner: alloy
     group: alloy
-    mode: "0644"
+    mode: "0640"
   become: true
+  diff: false
   notify: restart common alloy
 
 - name: configure alloy environment file

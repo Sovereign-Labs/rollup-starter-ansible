@@ -52,7 +52,7 @@
     file: "{{ playbook_dir }}/vars/monitoring_secrets.yaml"
   when:
     - monitoring_secrets_stat.stat.exists
-    - grafana_loki_token is not defined or grafana_tempo_token is not defined
+    - grafana_loki_token is not defined or grafana_tempo_token is not defined or celestia_telemetry_password is not defined
 
 - name: Check if Hyperlane secrets file exists
   stat:
@@ -64,8 +64,8 @@
 
 - name: Debug monitoring secrets status
   debug:
-    msg: "WARNING: influxdb_token not configured - telegraf metrics will be discarded"
-  when: influxdb_token is not defined or influxdb_token == ""
+    msg: "WARNING: neither influxdb_token nor celestia_telemetry_password configured - telegraf metrics will be discarded"
+  when: influxdb_token | default('') | length == 0 and celestia_telemetry_password | default('') | length == 0
 
 - name: Load Hyperlane secrets from file (if not provided via extra vars)
   include_vars:

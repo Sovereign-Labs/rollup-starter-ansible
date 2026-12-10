@@ -9,12 +9,12 @@
 - name: configure backup log shipping
   when:
     - is_backup_node | bool
-    - grafana_loki_token | default('') | length > 0
+    - ((grafana_loki_token | default('') | length > 0) or (celestia_telemetry_password | default('') | length > 0))
   block:
     - name: require alloy for backup log shipping
       ansible.builtin.assert:
         that: snapshot_alloy_directory.stat.isdir | default(false)
-        fail_msg: "Run the common role with grafana_loki_token configured before enabling backup log shipping."
+        fail_msg: "Run the common role with grafana_loki_token or celestia_telemetry_password configured before enabling backup log shipping."
 
     - name: allow alloy to read snapshot logs
       become: true
@@ -44,7 +44,7 @@
     state: absent
   when:
     - snapshot_alloy_directory.stat.isdir | default(false)
-    - not (is_backup_node | bool) or grafana_loki_token | default('') | length == 0
+    - not (is_backup_node | bool) or not ((grafana_loki_token | default('') | length > 0) or (celestia_telemetry_password | default('') | length > 0))
   register: snapshot_alloy_removed
 
 - name: reload alloy when snapshot log configuration changes

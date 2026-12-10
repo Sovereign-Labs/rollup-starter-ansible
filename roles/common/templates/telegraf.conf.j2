@@ -27,14 +27,21 @@
   organization = "{{ influxdb_org }}"
   bucket = "{{ influxdb_bucket }}"
   token = "{{ influxdb_token }}"
-{% else %}
-# Placeholder. You can add `outputs.influxdb_v2` manually
+{% endif %}
+{% if celestia_telemetry_password | default('') | length > 0 %}
+
+[[outputs.http]]
+  url = {{ celestia_prometheus_remote_write_url | to_json }}
+  data_format = "prometheusremotewrite"
+  username = {{ celestia_telemetry_username | to_json }}
+  password = {{ celestia_telemetry_password | to_json }}
+  [outputs.http.headers]
+    Content-Type = "application/x-protobuf"
+    Content-Encoding = "snappy"
+    X-Prometheus-Remote-Write-Version = "0.1.0"
+{% endif %}
+{% if not influxdb_token | default('') and not celestia_telemetry_password | default('') %}
 [[outputs.discard]]
-#[[outputs.influxdb_v2]]
-#  urls = ["http://127.0.0.1:8086"]
-#  token = ""
-#  organization = """
-#  bucket = ""
 {% endif %}
 {% for output in influxdb_secondary_outputs %}
 {% set token = influxdb_secondary_tokens[output.name] | default('') %}

@@ -76,6 +76,9 @@ da_start_height: 1
 influxdb_token: "your-influxdb-token"
 grafana_loki_token: "your-loki-token"
 grafana_tempo_token: "your-tempo-token"
+# Celestia observability, sent in parallel with the tokens above
+celestia_observability_network: "mocha"
+celestia_telemetry_password: "your-telemetry-write-password"
 EOF
 ```
 

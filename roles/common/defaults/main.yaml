@@ -195,7 +195,23 @@ grafana_loki_username: "sov-logger"
 grafana_tempo_endpoint: "tempo.sov-obs.xyz:443"
 grafana_tempo_username: "sov-logger"
 
-# OpenTelemetry availability flag
-# Automatically set based on whether grafana_loki_token or grafana_tempo_token are configured
-# This is used by the rollup role to determine if telemetry should be enabled
-opentelemetry_available: "{{ (grafana_loki_token | default('') | length > 0) or (grafana_tempo_token | default('') | length > 0) }}"
+# Celestia-managed observability backends, defined in
+# celestiaorg/infrastructure (ansible/common/inventory/hosts.*-monitoring).
+# Metrics go to Prometheus remote_write, logs to Loki, traces to the OTEL gRPC
+# gateway. Prometheus and Loki writes use the shared "telemetry" basic-auth
+# credential (1Password item "telemetry-write-auth" in the network's vault).
+# Each destination is enabled by its own credential, so the Sovereign stack
+# (influxdb_token, grafana_loki_token, grafana_tempo_token) and the Celestia
+# stack (celestia_telemetry_password) can receive the same data in parallel.
+celestia_observability_domains:
+  mocha: "celestia-mocha.com"
+  mainnet: "lunaroasis.net"
+celestia_observability_network: "mocha"
+celestia_observability_domain: "{{ celestia_observability_domains[celestia_observability_network] }}"
+celestia_prometheus_remote_write_url: "https://prometheus.{{ celestia_observability_domain }}/api/v1/write"
+celestia_loki_push_url: "https://loki.{{ celestia_observability_domain }}/loki/api/v1/push"
+celestia_otel_grpc_endpoint: "otel-grpc.{{ celestia_observability_domain }}:443"
+celestia_telemetry_username: "telemetry"
+
+# Enables Alloy and OTLP log/trace export in the rollup and hyperlane roles.
+opentelemetry_available: "{{ (grafana_loki_token | default('') | length > 0) or (grafana_tempo_token | default('') | length > 0) or (celestia_telemetry_password | default('') | length > 0) }}"
