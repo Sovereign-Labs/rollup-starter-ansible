@@ -269,6 +269,10 @@ signer_private_key: ""
 # grafana_tempo_endpoint: "tempo.sov-obs.xyz:443"
 # grafana_tempo_username: "sov-logger"
 
+# Celestia observability backends, fed in parallel with the settings above:
+# "mocha" (*.celestia-mocha.com) or "mainnet" (*.lunaroasis.net)
+# celestia_observability_network: "mocha"
+
 # ============================================================================
 # SENSITIVE SECRETS (for monitoring)
 # ============================================================================
@@ -277,6 +281,7 @@ signer_private_key: ""
 # influxdb_token: ""
 # grafana_loki_token: ""
 # grafana_tempo_token: ""
+# celestia_telemetry_password: ""
 
 # Secondary InfluxDB output tokens (keyed by output name from influxdb_secondary_outputs)
 # influxdb_secondary_tokens:

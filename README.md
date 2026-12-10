@@ -207,6 +207,20 @@ influxdb_secondary_outputs:
     bucket: "prod-metrics"
 ```
 
+#### Celestia observability backends
+
+Metrics, logs, and traces can also be sent to the Celestia-managed backends
+defined in `celestiaorg/infrastructure`, in parallel with the destinations
+above. Setting `celestia_telemetry_password` (basic auth as user `telemetry`)
+adds a Telegraf Prometheus remote_write output, an Alloy Loki writer, and an
+Alloy trace exporter to the OTEL gRPC gateway. Each destination is enabled by
+its own credential, so removing a token removes only that destination.
+
+```yaml
+celestia_observability_network: "mocha"   # *.celestia-mocha.com, or "mainnet" for *.lunaroasis.net
+celestia_telemetry_password: "YOUR_TELEMETRY_WRITE_PASSWORD"
+```
+
 #### Additional OTEL metrics output
 
 Telegraf is pinned to apt package `1.40.0-1` (`telegraf_version`). Running the

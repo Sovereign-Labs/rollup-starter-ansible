@@ -44,25 +44,43 @@ otelcol.processor.attributes "custom_labels" {
   }
 {% endif %}
   output {
-    traces = [otelcol.exporter.otlp.grafanacloud.input]
+    traces = [
+{% if grafana_tempo_token | default('') %}
+      otelcol.exporter.otlp.grafanacloud.input,
+{% endif %}
+{% if celestia_telemetry_password | default('') %}
+      otelcol.exporter.otlp.celestia.input,
+{% endif %}
+    ]
   }
 }
 
 // Exporters
 
+{% if grafana_tempo_token | default('') %}
 // Tempo
 otelcol.exporter.otlp "grafanacloud" {
   client {
-    endpoint = "{{ grafana_tempo_endpoint }}"
+    endpoint = {{ grafana_tempo_endpoint | to_json }}
     auth     = otelcol.auth.basic.grafanacloud.handler
   }
 }
 
 // Tempo: auth
 otelcol.auth.basic "grafanacloud" {
-      username = "{{ grafana_tempo_username }}"
-      password = "{{ grafana_tempo_token }}"
+  username = {{ grafana_tempo_username | to_json }}
+  password = {{ grafana_tempo_token | to_json }}
 }
+
+{% endif %}
+{% if celestia_telemetry_password | default('') %}
+// Traces -> Celestia OTEL gateway
+otelcol.exporter.otlp "celestia" {
+  client {
+    endpoint = {{ celestia_otel_grpc_endpoint | to_json }}
+  }
+}
+{% endif %}
 
 // OTLP -> Loki
 otelcol.exporter.loki "default" {
@@ -73,7 +91,12 @@ otelcol.exporter.loki "default" {
 
 loki.process "add_hostname" {
   forward_to = [
+{% if grafana_loki_token | default('') %}
     loki.write.grafanacloud.receiver,
+{% endif %}
+{% if celestia_telemetry_password | default('') %}
+    loki.write.celestia.receiver,
+{% endif %}
   ]
 
   stage.static_labels {
@@ -87,14 +110,30 @@ loki.process "add_hostname" {
   }
 }
 
+{% if grafana_loki_token | default('') %}
 // Loki
 loki.write "grafanacloud" {
   endpoint {
-    url = "{{ grafana_loki_url }}"
+    url = {{ grafana_loki_url | to_json }}
 
     basic_auth {
-      username = "{{ grafana_loki_username }}"
-      password = "{{ grafana_loki_token }}"
+      username = {{ grafana_loki_username | to_json }}
+      password = {{ grafana_loki_token | to_json }}
     }
   }
 }
+{% endif %}
+{% if celestia_telemetry_password | default('') %}
+
+// Logs -> Celestia Loki
+loki.write "celestia" {
+  endpoint {
+    url = {{ celestia_loki_push_url | to_json }}
+
+    basic_auth {
+      username = {{ celestia_telemetry_username | to_json }}
+      password = {{ celestia_telemetry_password | to_json }}
+    }
+  }
+}
+{% endif %}

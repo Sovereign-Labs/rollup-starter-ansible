@@ -45,10 +45,11 @@
   ansible.builtin.template:
     src: telegraf.conf.j2
     dest: /etc/telegraf/telegraf.conf
-    owner: telegraf
+    owner: root
     group: telegraf
-    mode: '0644'
+    mode: '0640'
   become: true
+  diff: false
   notify: restart common telegraf
 
 - name: create telegraf.d directory for drop-in configs
