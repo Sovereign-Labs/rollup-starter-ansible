@@ -153,6 +153,7 @@ python3 -m unittest discover -s tests -p 'test_ebs_disk_discovery.py'
 **Secrets (override in `vars/celestia_secrets.yaml`):**
 - `celestia_grpc_auth_token`
 - `signer_private_key`
+- `celestia_rpc_fallback_endpoints` / `celestia_grpc_fallback_endpoints` - Optional lists of fallback endpoints (`url`, optional `token`) tried in order when the primary `celestia_rpc_url` / `celestia_grpc_url` is unreachable. Needs a rollup built on an SDK with fallback endpoint support.
 
 #### 4. Data Availability - Mock
 **File:** [`roles/rollup/vars/mock_da.yaml`](roles/rollup/vars/mock_da.yaml)

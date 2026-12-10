@@ -30,6 +30,14 @@ da_store: "/mnt/da"
 # or return_error. Set to an empty string to rely on the SDK default.
 celestia_verify_on_fetch_mode: "return_error"
 
+# Optional Celestia fallback (secondary) endpoints, tried in order when the
+# primary celestia_rpc_url / celestia_grpc_url is unreachable. Each entry has
+# a mandatory `url` and an optional `token` (JWT for RPC, x-token for gRPC).
+# Requires a rollup built on an SDK that knows these fields: older nodes
+# reject them as unknown config keys.
+celestia_rpc_fallback_endpoints: []
+celestia_grpc_fallback_endpoints: []
+
 # Genesis configuration.
 # For testing it locally, create path/to/your/vars.yaml with variables you want to check and run:
 #   ansible localhost -m template \
