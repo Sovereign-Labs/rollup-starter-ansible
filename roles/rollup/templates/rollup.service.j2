@@ -7,7 +7,10 @@ StartLimitIntervalSec=0
 Type=simple
 ExecStart=/home/sovereign/rollup-manager.sh
 Restart=always
-RestartSec=3
+# Kept short on purpose: a replica that wins the leader election exits and relies
+# on this restart to come back as leader, so the delay is paid on every failover
+# and counts against the leader-election grace period.
+RestartSec=250ms
 User=sovereign
 LimitNOFILE={{ max_open_files }}
 # Drop-valve: bound journald's per-unit log rate so a storm sheds messages instead
