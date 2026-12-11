@@ -30,6 +30,14 @@ da_store: "/mnt/da"
 # or return_error. Set to an empty string to rely on the SDK default.
 celestia_verify_on_fetch_mode: "return_error"
 
+# Optional Celestia fallback (secondary) endpoints, tried in order when the
+# primary celestia_rpc_url / celestia_grpc_url is unreachable. Each entry has
+# a mandatory `url` and an optional `token` (JWT for RPC, x-token for gRPC).
+# Requires a rollup built on an SDK that knows these fields: older nodes
+# reject them as unknown config keys.
+celestia_rpc_fallback_endpoints: []
+celestia_grpc_fallback_endpoints: []
+
 # Genesis configuration.
 # For testing it locally, create path/to/your/vars.yaml with variables you want to check and run:
 #   ansible localhost -m template \
@@ -121,6 +129,17 @@ rollup_http_port: 12346
 # SDK default (10 MiB). Requires an SDK version that supports
 # `max_rpc_response_body_size`.
 rollup_max_rpc_response_body_size: ""
+# Per-client API limits of the node (`[runner.http_config.api_limits]`). SDK
+# versions without `api_limits` ignore the table.
+# Client IPs / CIDRs that get the node's exempt API limits in place of its
+# default ones. Defaults to the clients that the proxy exempts from its own
+# limits; add the internal services that call the node without the proxy.
+rollup_api_exempt_ips: "{{ proxy_rate_limit_exempt_ips | default([]) }}"
+# IPs / CIDRs of the reverse proxies whose `X-Forwarded-For` and
+# `X-Sov-Rate-Limit-Exempt` headers the node trusts. Leave empty to use the SDK
+# default, which trusts every peer. Set it to the proxy host addresses if
+# clients can reach the node port without passing through the proxy.
+rollup_api_trusted_proxies: []
 
 # Sequencer type: "preferred" or "standard"
 rollup_sequencer_kind: "preferred"

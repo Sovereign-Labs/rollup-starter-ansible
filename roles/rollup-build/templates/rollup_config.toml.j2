@@ -29,6 +29,16 @@ public_address = "{{ 'https' if (proxy_ssl_enabled | default(false) | bool) else
 {% if rollup_max_rpc_response_body_size | string | length > 0 %}
 max_rpc_response_body_size = {{ rollup_max_rpc_response_body_size }}
 {% endif %}
+{% if (rollup_api_exempt_ips | length > 0) or (rollup_api_trusted_proxies | length > 0) %}
+
+[runner.http_config.api_limits]
+{% if rollup_api_exempt_ips | length > 0 %}
+exempt_ips = {{ rollup_api_exempt_ips | to_json }}
+{% endif %}
+{% if rollup_api_trusted_proxies | length > 0 %}
+trusted_proxies = {{ rollup_api_trusted_proxies | to_json }}
+{% endif %}
+{% endif %}
 
 [monitoring]
 telegraf_address = "127.0.0.1:{{ telegraf_port | default(8094, true) }}"

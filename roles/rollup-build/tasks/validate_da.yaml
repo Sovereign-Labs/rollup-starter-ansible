@@ -21,6 +21,32 @@
       - 'celestia_grpc_url' must be set in vars/celestia_secrets.yaml
       - 'da_rollup_address' must be a valid Celestia address (starts with 'celestia1')
 
+# Fallback endpoints are rendered as `rpc_fallback_endpoints` /
+# `grpc_fallback_endpoints`; the node rejects unknown keys and empty URLs at
+# startup, so catch a malformed entry here instead.
+- name: Validate optional Celestia fallback endpoints
+  when: data_availability_role == 'celestia'
+  assert:
+    that:
+      - item.value is sequence
+      - item.value is not string
+      - item.value is not mapping
+      - item.value | reject('mapping') | list | length == 0
+      - item.value | selectattr('url', 'undefined') | list | length == 0
+      - item.value | map(attribute='url') | map('string') | map('trim') | select('eq', '') | list | length == 0
+      - item.value | map('list') | flatten | difference(['url', 'token']) | length == 0
+    fail_msg: >-
+      {{ item.key }} must be a list of mappings, each with a non-empty 'url'
+      and an optional 'token' (no other keys).
+    quiet: true
+  loop:
+    - key: celestia_rpc_fallback_endpoints
+      value: "{{ celestia_rpc_fallback_endpoints | default([]) }}"
+    - key: celestia_grpc_fallback_endpoints
+      value: "{{ celestia_grpc_fallback_endpoints | default([]) }}"
+  loop_control:
+    label: "{{ item.key }}"
+
 - name: Validate optional Celestia DA tuning parameters
   when: data_availability_role == 'celestia'
   assert:

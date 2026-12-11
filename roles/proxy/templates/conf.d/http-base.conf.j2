@@ -110,7 +110,6 @@ map $request_uri $sealed_blocks_only {
 }
 {% endif %}
 
-{% if proxy_rate_limit_enabled | bool %}
 geo $ip_exempt {
     default 0;
 {% for ip in proxy_rate_limit_exempt_ips %}
@@ -127,6 +126,16 @@ map $host $host_exempt {
 {% endfor %}
 }
 
+# Value of the X-Sov-Rate-Limit-Exempt header sent upstream (proxy-headers.conf).
+# "true" gives the client the rollup node's exempt API limits; the node applies
+# its own per-client limits whether or not proxy_rate_limit_enabled is set. Empty
+# means the header is not sent, which also drops one that the client supplied.
+map "$ip_exempt:$host_exempt" $rate_limit_exempt_header {
+    "0:0"   "";
+    default "true";
+}
+
+{% if proxy_rate_limit_enabled | bool %}
 map "$ip_exempt:$host_exempt" $rate_limit_key {
     "0:0"   $binary_remote_addr;
     default "";
@@ -142,4 +151,15 @@ map $http_upgrade $websocket_conn_key {
 }
 
 limit_conn_zone $websocket_conn_key zone=websocket_conn_limit:10m;
+
+# Per-IP cap on concurrent requests that are not WebSockets. limit_req bounds how
+# fast a client starts requests, not how many it has in flight: slow requests pile
+# up. Requests with an Upgrade header count toward the WebSocket cap above instead,
+# and exempt clients have an empty key and are not counted.
+map $http_upgrade $http_conn_key {
+    ""      $rate_limit_key;
+    default "";
+}
+
+limit_conn_zone $http_conn_key zone=http_conn_limit:10m;
 {% endif %}

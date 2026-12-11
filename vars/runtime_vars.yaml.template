@@ -197,6 +197,15 @@ celestia_grpc_url: "grpc-mocha.pops.one:443"
 # Celestia authentication (SENSITIVE - handle securely)
 celestia_grpc_auth_token: ""
 
+# Optional fallback (secondary) Celestia endpoints, tried in order when the
+# primary endpoint above is unreachable. `token` is optional on each entry
+# (SENSITIVE - handle securely, as are URLs that embed a provider token).
+# celestia_rpc_fallback_endpoints:
+#   - url: "wss://other-provider.celestia-mocha.example.com/YOUR_TOKEN"
+# celestia_grpc_fallback_endpoints:
+#   - url: "https://other-provider.celestia-mocha.example.com:9090"
+#     token: "YOUR_FALLBACK_GRPC_AUTH_TOKEN"
+
 # DA rollup address (Celestia address for signing)
 da_rollup_address: "celestia1jk6xx55wum73al8f2mp54x92uggqws8ksnjus2"
 

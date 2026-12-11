@@ -3,9 +3,23 @@ rpc_url = "{{ celestia_rpc_url }}"
 {% if celestia_rpc_auth_token is defined and celestia_rpc_auth_token | length > 0 %}
 rpc_auth_token = "{{ celestia_rpc_auth_token }}"
 {% endif %}
+{% if celestia_rpc_fallback_endpoints | default([]) | length > 0 %}
+rpc_fallback_endpoints = [
+{% for endpoint in celestia_rpc_fallback_endpoints %}
+    { url = "{{ endpoint.url }}"{% if endpoint.token | default('', true) | string | length > 0 %}, token = "{{ endpoint.token }}"{% endif %} },
+{% endfor %}
+]
+{% endif %}
 grpc_url = "{{ celestia_grpc_url }}"
 {% if celestia_grpc_auth_token is defined and celestia_grpc_auth_token | length > 0 %}
 grpc_auth_token = "{{ celestia_grpc_auth_token }}"
+{% endif %}
+{% if celestia_grpc_fallback_endpoints | default([]) | length > 0 %}
+grpc_fallback_endpoints = [
+{% for endpoint in celestia_grpc_fallback_endpoints %}
+    { url = "{{ endpoint.url }}"{% if endpoint.token | default('', true) | string | length > 0 %}, token = "{{ endpoint.token }}"{% endif %} },
+{% endfor %}
+]
 {% endif %}
 {% if signer_private_key is defined and signer_private_key | length > 0 %}
 signer_private_key = "{{ signer_private_key }}"
