@@ -4,15 +4,15 @@
 - name: Validate proxy role inputs
   assert:
     that:
-      - proxy_rollup_leader_ip is defined and proxy_rollup_leader_ip | length > 0
-      - rollup_http_port is defined and rollup_http_port | string | length > 0
+      - (proxy_node_discovery_enabled | bool) or (proxy_rollup_leader_ip | default('') | length > 0)
+      - (proxy_node_discovery_enabled | bool) or (rollup_http_port | default('') | string | length > 0)
       - (proxy_unlimited_domains | length > 0) == (proxy_api_keys | length > 0)
       - (proxy_public_domains | intersect(proxy_unlimited_domains)) | length == 0
       - (proxy_sealed_blocks_only_api_keys | difference(proxy_api_keys)) | length == 0
     fail_msg: >-
       Proxy role requires:
-      proxy_rollup_leader_ip set;
-      rollup_http_port set (defined by rollup role; set in runtime_vars when running `switches=p` alone);
+      proxy_rollup_leader_ip and rollup_http_port set when node discovery is disabled
+      (set both in runtime_vars when running `switches=p` alone);
       proxy_unlimited_domains and proxy_api_keys must be both empty or both non-empty
       (unlimited-domain hosts only serve /rpc/<api_key>[/<path>], so one without the other is a misconfig);
       proxy_public_domains and proxy_unlimited_domains must not overlap
@@ -290,9 +290,11 @@
   become: true
   copy:
     content: |
-      -- Stub created by Ansible; replaced by node-discovery service at runtime.
+      -- Stub created by Ansible; node-discovery replaces it after its first
+      -- successful read. /health answers 503 while discovery_pending is set.
       local c = ngx.shared.backend_cache
       c:flush_all()
+      c:set("discovery_pending", true)
     dest: "{{ proxy_node_discovery_output_file }}"
     mode: '0644'
     force: no
@@ -479,10 +481,38 @@
     job: "certbot renew --quiet{% if proxy_cert_s3_bucket | length == 0 %} --post-hook 'systemctl reload openresty'{% endif %}"
   when: proxy_ssl_enabled | bool
 
-# Installing node-discovery last means the (slow) Rust build doesn't delay
-# initial availability — nginx is already serving on the stub + static fallbacks.
+# node-discovery builds that predate the set-then-prune output write an empty
+# file at startup without reloading nginx. A reload landing between that write
+# and the first read would clear the stub's discovery_pending marker early, so
+# apply pending reloads before the service starts.
+- name: Flush handlers before node-discovery starts
+  meta: flush_handlers
+
+# During the first build nginx answers 503 on /health and reports
+# backend_unavailable for rollup requests.
 - name: Install and start node-discovery service
   import_tasks: node_discovery.yaml
+  when: proxy_node_discovery_enabled | bool
+
+# The binary, env file and unit notify `restart node-discovery`; run it now so
+# the wait below is not followed by a restart.
+- name: Flush handlers so node-discovery runs its final configuration
+  meta: flush_handlers
+
+# /health turns 200 once node-discovery has read the cluster state from
+# Postgres and reloaded nginx with it, even if that state is empty. Failing
+# here fails the play, so a caller that moves traffic after the play (the CDK
+# user data associates the EIP) never promotes a proxy that cannot discover
+# nodes. On a host that already ran discovery the previous output has no
+# marker, so this passes immediately.
+- name: Wait for node-discovery's first successful update
+  uri:
+    url: "http://127.0.0.1:{{ proxy_listen_port }}/health"
+    status_code: 200
+  register: _proxy_discovery_health
+  until: _proxy_discovery_health.status == 200
+  retries: 24
+  delay: 5
   when: proxy_node_discovery_enabled | bool
 
 - name: Configure proxy telegraf monitoring

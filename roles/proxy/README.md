@@ -27,7 +27,7 @@ Implemented in `templates/conf.d/backend-select.lua.j2` (required from
 | `GET /sequencer/ready` | leader |
 | WebSocket upgrades on `proxy_unlimited_domains` | leader |
 | `POST /rpc` (or `POST /`, rewritten to `/rpc`) with `eth_sendRawTransaction*` | leader |
-| Everything else, including WebSocket upgrades on `proxy_public_domains` | follower → leader → static fallback |
+| Everything else, including WebSocket upgrades on `proxy_public_domains` | follower → leader |
 
 Public WebSockets go to a follower so anonymous clients cannot send unrouted
 reads to the leader over a socket. The follower rejects transaction
@@ -47,6 +47,56 @@ sent it. A bare `/rpc/<api_key>` is `/rpc`, like `/` on a public domain.
 The path segment after `/rpc/` is redacted in the access log and in logs
 shipped by Alloy, but nginx writes the raw request line into the on-disk
 `error.log` (upstream errors, buffered bodies), so that file can contain keys.
+
+## Backend unavailable
+
+With `proxy_node_discovery_enabled: true`, the proxy uses only addresses
+advertised by node discovery. Before the first update or when the list is
+empty, rollup requests fail immediately. With only followers available,
+reads continue to work and requests requiring the leader fail.
+
+Every such request gets HTTP 503 with `X-Sov-Error-Code: backend_unavailable`
+and one of two fixed JSON bodies:
+
+| Request | Body |
+|---|---|
+| JSON-RPC over HTTP (`POST /rpc`, `POST /`) | `{"jsonrpc":"2.0","id":null,"error":{"code":-32002,"message":"Backend unavailable","data":{"code":"backend_unavailable"}}}` ([EIP-1474 resource unavailable](https://eips.ethereum.org/EIPS/eip-1474#error-codes)) |
+| REST and WebSocket handshakes | `{"status":503,"message":"Backend unavailable","details":{"code":"backend_unavailable"}}` |
+
+The proxy does not parse the request to build the error. A batch gets the
+single object above rather than an array, and `id` is always `null`, so match
+on the status and header, not on the request ID. Clients treat the 503 as a
+failed HTTP request, which most retry by default; some (jsonrpsee) discard the
+body of a non-2xx response and report only the status.
+
+The error means the proxy had no eligible address and did not forward the
+request. A stale address can still produce a gateway error until discovery
+withdraws it. Responses from a selected node, including HTTP 503, pass through
+unchanged, without the header. Check the header before inferring an outage.
+
+### Health
+
+`/health` answers 200 `healthy`. On a new host with node discovery enabled it
+answers 503 until node-discovery has read the cluster state from Postgres
+once, and the role waits for that before finishing, so a failed play means the
+proxy never became able to discover nodes. An empty cluster counts as a
+successful read: `/health` reports that discovery works, not that a leader
+exists.
+
+The read needs the sequencer's tables, which the rollup creates when it first
+starts. On a brand-new cluster the proxy can reach the wait (2 minutes) before
+any node has started. The play then fails although nothing is wrong. The proxy
+still turns healthy by itself once a node is up, but the tasks after the wait
+have not run, so rerun the play or replace the host.
+
+The signal is the `discovery_pending` key that the role's stub
+`backends.generated.lua` sets in the `backend_cache` shared dict.
+node-discovery's output removes every key it does not own, so the first update
+clears it. A host that already has discovery output from an earlier run is
+healthy immediately.
+
+Run `python3 roles/proxy/tests/test_backend_unavailable.py` with Docker,
+Jinja2 and PyYAML to exercise the proxy against local stub nodes.
 
 ## Domains
 
@@ -95,8 +145,8 @@ applies to the whole connection.
 
 See `defaults/main.yaml` and `vars/runtime_vars.yaml.template` for the full list.
 
-- `proxy_rollup_leader_ip` — required.
-- `proxy_rollup_follower_ip` — optional; defaults to leader.
+- `proxy_rollup_leader_ip` and `rollup_http_port` — required for static routing only.
+- `proxy_rollup_follower_ip` — optional for static routing, defaults to the leader.
 - `proxy_cloudflare_real_ip` — trust `CF-Connecting-IP` from CF edge CIDRs.
 - `proxy_rate_limit_*` — global rate limit knobs.
 - `proxy_rate_limit_exempt_ips` — client IPs / CIDRs exempt from the proxy rate
