@@ -425,6 +425,7 @@ PLAY RECAP ****************************************************************
 - Mounts and configures disks
 - Creates `sovereign` user
 - Tunes kernel parameters
+- Blocks the unused kernel `tls` (kTLS) module
 - Sets up monitoring (Telegraf, Loki, Tempo)
 - Configures time sync (Chrony)
 
