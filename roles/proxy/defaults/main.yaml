@@ -19,7 +19,7 @@ proxy_require_https_ready: "{{ proxy_ssl_enabled }}"
 proxy_public_domains: []
 proxy_unlimited_domains: []
 
-# Backend (proxy_rollup_leader_ip is REQUIRED; validated in tasks/main.yaml).
+# Static backends (proxy_rollup_leader_ip is required with discovery disabled).
 # Backend port comes from rollup_http_port (default 12346 in rollup role).
 proxy_rollup_follower_ip: ""   # defaults to leader if empty
 
@@ -121,7 +121,8 @@ proxy_geoip_mmdb_path: "/usr/share/GeoIP/GeoLite2-City.mmdb"
 
 # Dynamic backend discovery (node-discovery Rust service). When enabled, the
 # service subscribes to Postgres for cluster topology and writes Lua to
-# proxy_node_discovery_output_file, then triggers `nginx -s reload`. When
+# proxy_node_discovery_output_file, then triggers `nginx -s reload`. On a new
+# host /health answers 503 and the role waits until the first update. When
 # disabled, backend IPs are baked statically from
 # proxy_rollup_leader_ip / proxy_rollup_follower_ip. Reuses
 # rollup_sequencer_postgres_connection_string from the rollup role and builds

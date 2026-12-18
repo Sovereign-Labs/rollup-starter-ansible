@@ -102,7 +102,7 @@ rollup_http_port: 12346
 # PROXY CONFIGURATION (optional, activate with "p" in switches)
 # ============================================================================
 
-# Backend node IPs (required if running proxy)
+# Static backends (leader IP and rollup_http_port required only with discovery disabled)
 # proxy_rollup_leader_ip: "10.0.0.10"
 # proxy_rollup_follower_ip: "10.0.0.11"
 
@@ -135,7 +135,7 @@ rollup_http_port: 12346
 # When enabled, the proxy builds the node-discovery binary from rollup-starter
 # and runs it as a systemd service. The service polls PostgreSQL for cluster
 # topology and reloads nginx automatically on changes — enabling failover and
-# scaling without re-running Ansible.
+# scaling without re-running Ansible. Static IPs are ignored in this mode.
 #
 # Uses `rollup_sequencer_postgres_connection_string` for DB access (same as the
 # rollup). Either run the rollup role on this host, or set that variable.

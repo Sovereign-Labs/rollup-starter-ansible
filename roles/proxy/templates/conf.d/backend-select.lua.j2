@@ -1,6 +1,4 @@
 -- Shared backend-selection module for /rpc and /sequencer routes.
--- Static fallback IPs are baked in at template-render time so this works before
--- node-discovery writes its first update.
 
 local _M = {}
 
@@ -74,17 +72,57 @@ local function extract_raw_tx_bytes(body)
 end
 
 local function pick_backend(use_leader, backend_cache)
+    -- http-base.conf seeds this cache in static mode. In discovery mode
+    -- a missing entry means there is no eligible node for this route.
     if use_leader then
         return backend_cache:get("leader")
-            or "{{ proxy_rollup_leader_ip }}:{{ rollup_http_port }}"
     end
 
-    -- Reads: prefer follower_1 (node-discovery output), then follower,
-    -- then leader, then the static template fallback.
     return backend_cache:get("follower_1")
         or backend_cache:get("follower")
         or backend_cache:get("leader")
-        or "{{ proxy_rollup_follower_ip | default(proxy_rollup_leader_ip, true) }}:{{ rollup_http_port }}"
+end
+
+-- The response is the same for every request: the proxy does not parse the
+-- body, validate the call or echo its ID. A non-2xx status makes clients fail
+-- the whole HTTP request, batch or not, as they did for a gateway error; the
+-- JSON-RPC body is there for clients that surface it.
+local unavailable_code = "backend_unavailable"
+local rpc_unavailable_body = '{"jsonrpc":"2.0","id":null,"error":{"code":-32002,'
+    .. '"message":"Backend unavailable","data":{"code":"backend_unavailable"}}}'
+local http_unavailable_body = '{"status":503,"message":"Backend unavailable",'
+    .. '"details":{"code":"backend_unavailable"}}'
+
+local function backend_unavailable(is_rpc)
+    ngx.header["Cache-Control"] = "no-store"
+    -- Allow browser clients to read the error even when no node can
+    -- answer their CORS preflight.
+    ngx.header["Access-Control-Allow-Origin"] = "*"
+    if ngx.var.request_method == "OPTIONS" and ngx.var.http_origin
+        and ngx.var.http_access_control_request_method then
+        ngx.header["Access-Control-Allow-Methods"] = "*"
+        ngx.header["Access-Control-Allow-Headers"] = "*"
+        return ngx.exit(ngx.HTTP_NO_CONTENT)
+    end
+
+    ngx.status = ngx.HTTP_SERVICE_UNAVAILABLE
+    ngx.header["Content-Type"] = "application/json"
+    ngx.header["X-Sov-Error-Code"] = unavailable_code
+    ngx.header["Access-Control-Expose-Headers"] = "X-Sov-Error-Code"
+    ngx.say(is_rpc and rpc_unavailable_body or http_unavailable_body)
+    return ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
+end
+
+-- The stub that Ansible installs before node-discovery's first update sets
+-- discovery_pending. node-discovery's output removes every key it does not
+-- own, so the marker disappears with the first successful read.
+function _M.health()
+    if ngx.shared.backend_cache:get("discovery_pending") then
+        ngx.status = ngx.HTTP_SERVICE_UNAVAILABLE
+        ngx.say("waiting for node discovery")
+        return ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
+    end
+    ngx.say("healthy")
 end
 
 -- websocket_to_leader: pin WebSocket upgrades to the leader. Only the
@@ -96,6 +134,7 @@ function _M.select(path, websocket_to_leader)
     local backend_cache = ngx.shared.backend_cache
     local use_leader = false
     local routing_reason = "default_read"
+    local is_rpc = false
 
     ngx.var.rpc_method = "-"
     ngx.var.rpc_id = "-"
@@ -124,6 +163,7 @@ function _M.select(path, websocket_to_leader)
         routing_reason = "websocket"
     elseif path == "/rpc" and method == "POST" then
         -- Inspect the JSON-RPC body for leader-required methods.
+        is_rpc = true
         local body, body_source = read_request_body()
         ngx.var.rpc_body_source = body_source
         if body then
@@ -151,7 +191,12 @@ function _M.select(path, websocket_to_leader)
 
     ngx.var.routing_class = use_leader and "leader" or "read"
     ngx.var.routing_reason = routing_reason
-    ngx.var.backend = pick_backend(use_leader, backend_cache)
+    local backend = pick_backend(use_leader, backend_cache)
+    if not backend then
+        ngx.var.routing_reason = "backend_unavailable"
+        return backend_unavailable(is_rpc)
+    end
+    ngx.var.backend = backend
 end
 
 return _M

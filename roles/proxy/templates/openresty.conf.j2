@@ -33,7 +33,11 @@
         add_header X-Frame-Options "SAMEORIGIN" always;
         add_header X-Content-Type-Options "nosniff" always;
 
-        location /health { access_log off; default_type text/plain; return 200 "healthy\n"; }
+        location /health {
+            access_log off;
+            default_type text/plain;
+            content_by_lua_block { require("backend-select").health() }
+        }
         include {{ include_path }};
     }
 {%- endmacro %}
@@ -75,7 +79,11 @@ http {
         server_name {{ _all_domains | join(' ') }};
 {{ initialize_log_variables() }}
 
-        location /health { access_log off; default_type text/plain; return 200 "healthy\n"; }
+        location /health {
+            access_log off;
+            default_type text/plain;
+            content_by_lua_block { require("backend-select").health() }
+        }
         location /nginx_status { stub_status on; access_log off; allow 127.0.0.1; deny all; }
         location /.well-known/acme-challenge/ { root {{ proxy_certbot_webroot }}; }
 
@@ -101,7 +109,11 @@ http {
         server_name {{ _public_domains | join(' ') }};
 {{ initialize_log_variables() }}
 
-        location /health { access_log off; default_type text/plain; return 200 "healthy\n"; }
+        location /health {
+            access_log off;
+            default_type text/plain;
+            content_by_lua_block { require("backend-select").health() }
+        }
         location /nginx_status { stub_status on; access_log off; allow 127.0.0.1; deny all; }
         location /.well-known/acme-challenge/ { root {{ proxy_certbot_webroot }}; }
 
@@ -115,7 +127,11 @@ http {
         server_name {{ proxy_unlimited_domains | join(' ') }};
 {{ initialize_log_variables() }}
 
-        location /health { access_log off; default_type text/plain; return 200 "healthy\n"; }
+        location /health {
+            access_log off;
+            default_type text/plain;
+            content_by_lua_block { require("backend-select").health() }
+        }
         location /.well-known/acme-challenge/ { root {{ proxy_certbot_webroot }}; }
 
         include conf.d/secure-rpc-locations.conf;
