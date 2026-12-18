@@ -21,6 +21,9 @@
 - name: migrate legacy sysctl entries off /etc/sysctl.conf
   include_tasks: migrate_sysctl.yaml
 
+- name: disable the unused kernel tls module
+  include_tasks: kernel_tls.yaml
+
 - name: tune host
   include_tasks: system_tuner.yaml
 

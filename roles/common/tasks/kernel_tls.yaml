@@ -1,0 +1,61 @@
+---
+# Nothing this playbook deploys enables kernel TLS offload (kTLS), but Ubuntu
+# loads the `tls` module on login anyway, which leaves it reachable by any local
+# user. It has a history of local privilege escalation bugs (CVE-2026-145930
+# "Dirty Wrap", CVE-2024-0646), so keep it out of the kernel.
+#
+# This uses `install tls /bin/false` rather than `blacklist tls`: blacklist does
+# not stop the module being pulled in as a dependency (e.g. by `bonding`).
+#
+# Drop these tasks if a host ever needs kTLS (nginx `ssl_conf_command Options
+# KTLS`, NFS `xprtsec=tls`, NVMe/TCP TLS) or `bonding`.
+
+- name: block loading of the kernel tls module
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/disable-ktls.conf
+    content: |
+      # Managed by ansible (common role, kernel_tls.yaml).
+      # Blocks the kernel TLS offload (kTLS) module, which nothing on this host
+      # uses, to keep its local privilege escalation bugs (CVE-2026-145930
+      # "Dirty Wrap" and predecessors) unreachable. Userspace TLS is unaffected.
+      # This also prevents `bonding` from loading, since it depends on `tls`.
+      # To re-enable, remove those tasks from the playbook and delete this file.
+      install tls /bin/false
+    owner: root
+    group: root
+    mode: '0644'
+  become: true
+
+# The modprobe.d entry only stops future loads, so an already loaded module has
+# to be removed as well.
+- name: unload the kernel tls module
+  block:
+    - name: check whether the tls module is loaded
+      ansible.builtin.stat:
+        path: /sys/module/tls
+      register: kernel_tls_module
+
+    - name: unload the tls module
+      ansible.builtin.command: modprobe -r tls
+      become: true
+      when: kernel_tls_module.stat.exists
+      changed_when: true
+  rescue:
+    # Unloading fails when the module is in use (kTLS sockets, or `bonding`) or
+    # built into the kernel. Leaving the modprobe.d entry behind in that case
+    # would break whatever is using it at the next restart or boot (for
+    # `bonding`, that is the host's networking), so back it out and stop.
+    - name: remove the tls module block again
+      ansible.builtin.file:
+        path: /etc/modprobe.d/disable-ktls.conf
+        state: absent
+      become: true
+
+    - name: report that the tls module could not be disabled
+      ansible.builtin.fail:
+        msg: >-
+          Could not unload the kernel tls module, so this host is still exposed
+          to kTLS local privilege escalation bugs (CVE-2026-145930). The module
+          is in use or built in: check `lsmod | grep -w tls`. Either stop what
+          is using it and re-run, or drop the kernel_tls tasks from the common
+          role and rely on a patched kernel instead.
